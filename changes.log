@@ -4123,3 +4123,26 @@ ${jr.diff.changes}- build: automatic version bump
 - found diffed: com/killcoding/datasource/DriverDataSource.java (M)
 - build: automatic version bump
 
+
+## 6.1.350 (2026.11.18 13:18:38)
+- found diffed: com/killcoding/datasource/DriverDataSource.java (M)
+- found diffed: com/killcoding/datasource/DriverExecutor.java (M)
+- build: automatic version bump
+
+
+## 6.1.351 (2026.11.18 13:30:08)
+- found diffed: com/killcoding/datasource/DriverDataSource.java (M)
+- found diffed: com/killcoding/datasource/DriverExecutor.java (M)
+- build: automatic version bump
+
+
+## 6.1.352 (2026.11.18 13:33:32)
+- found diffed: com/killcoding/datasource/DriverDataSource.java (M)
+- found diffed: com/killcoding/datasource/DriverExecutor.java (M)
+- build: automatic version bump
+
+
+## 6.1.353 (2026.11.27 16:17:59)
+- found diffed: com/killcoding/datasource/DriverExecutor.java (M)
+- build: automatic version bump
+

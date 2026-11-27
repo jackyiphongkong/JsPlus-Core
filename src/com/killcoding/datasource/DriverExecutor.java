@@ -1618,7 +1618,7 @@ public class DriverExecutor {
 	* */
 	protected static void callAndReturnBooleanSync(Connection masterConn, long seq, String sql, List<Object> params,
 			boolean returnResult) throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 			openSyncConnection(masterConn);
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
@@ -1676,7 +1676,7 @@ public class DriverExecutor {
 	* */
 	protected static void callAndReturnListSync(Connection masterConn, int cursorStart, int maxRows, String sql,
 			List<Object> params) throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 			openSyncConnection(masterConn);
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
@@ -1714,7 +1714,7 @@ public class DriverExecutor {
 	* */
 	protected static void callAndReturnRowsSync(Connection masterConn, long seq, String sql, List<Object> params,
 			Object returnRows) throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 			openSyncConnection(masterConn);
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
@@ -1772,7 +1772,7 @@ public class DriverExecutor {
 	* */
 	protected static void executeBatchListSync(Connection masterConn, long seq, String sql, List<List<Object>> records,
 			int returnRows) throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 			openSyncConnection(masterConn);
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
@@ -1829,7 +1829,7 @@ public class DriverExecutor {
 	* */
 	protected static void executeSync(Connection masterConn, long seq, String sql, List<Object> params, int returnRows)
 			throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 			openSyncConnection(masterConn);
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
@@ -1877,23 +1877,32 @@ public class DriverExecutor {
 	}
 
 	/**
+	* Whether the owning data source of this connection declared sync
+	* participation. The five replication entry points short-circuit on this
+	* before openSyncConnection, so a source that never asked to replicate
+	* pays no lock, logging or target-pool cost.
+	* @param masterConn - the connection whose owner is checked
+	* @return boolean - 'true' only when the owner declared participation
+	* */
+	private static boolean isSyncEnabled(Connection masterConn) {
+		if (!(masterConn instanceof DriverConnection))
+			return false;
+		DriverConnection dc = (DriverConnection) masterConn;
+		DriverDataSource dds = dc.getDriverDataSource();
+		return dds != null && Boolean.TRUE.equals(dds.isSyncDataSourceEnable());
+	}
+
+	/**
 	* For database replication
 	* @param masterConn - the masterConn
 	* */
 	protected synchronized static boolean openSyncConnection(Connection masterConn) throws SQLException {
-		if (masterConn instanceof DriverConnection) {
+		if (isSyncEnabled(masterConn)) {
 
 			DriverConnection masterDriverConn = (DriverConnection) masterConn;
 			Integer masterConnHashCode = masterDriverConn.getOriginConnectionHashCode();
 
 			DriverDataSource dds = masterDriverConn.getDriverDataSource();
-			// SyncDataSourceEnable=false on the owner: this source never replicates
-			// to any target, so the whole sync is skipped before any marker is set.
-			if (dds != null && !Boolean.TRUE.equals(dds.isSyncDataSourceEnable())) {
-				LoggerFactory.getLogger(DriverExecutor.class)
-						.warn("Skip sync - data source '{}' has SyncDataSourceEnable=false.", dds.getName());
-				return false;
-			}
 
 			boolean isExist = SYNC_EXECUTOR_MARK.containsKey(masterConnHashCode);
 
