@@ -41,7 +41,7 @@ import java.util.Locale;
 * converts the wrapper, so every public String method stays callable from JS:
 *
 *   var JsString = Java.type("com.killcoding.jsplus.JsString");
-*   var j = JsString.valueOf("JsPlus-Core 加密");
+*   var j = JsString.valueOf("JsPlus-Core encrypt");
 *   var bytes = j.getBytes("UTF-8");            // -> real byte[], passes to
 *                                               //    CipherTools.AESEncrypt etc.
 *   var tail = j.substring(3);                  // chained Java String methods
