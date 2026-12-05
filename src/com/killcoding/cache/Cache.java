@@ -39,6 +39,13 @@ public final class Cache {
 	private static AbsCacheApi api = null;
 	private static final Logger log = LoggerFactory.getLogger(Cache.class);
 
+	/**
+	* Logical clock switch. Backtest does not have wall clock: it feeds
+	* market time in, so cache TTL is counted in simulated seconds.
+	* */
+	private static volatile boolean clockLogical = false;
+	private static volatile long clockNowMs = 0L;
+
     /**
     * Set cache mode
     * @param _api - It is class 'MemoryCache' or 'DiskCache'
@@ -54,6 +61,38 @@ public final class Cache {
     public static void setTimer(long timer) {
         AbsCacheApi.TIMER = timer;
     }
+
+	/**
+	* Enable logical clock (backtest mode). When enabled all cache TTL
+	* use setClockNow value instead of System.currentTimeMillis().
+	* @param enable - 'true' means use logical clock
+	* */
+	public static void setClockLogical(boolean enable){
+		clockLogical = enable;
+		log.debug("Cache clock logical: {}",enable);
+	}
+
+	/**
+	* Is logical clock enabled
+	* */
+	public static boolean isClockLogical(){
+		return clockLogical;
+	}
+
+	/**
+	* Set current logical time (monotonic, never go backwards)
+	* @param ms - market time in milliseconds
+	* */
+	public static void setClockNow(long ms){
+		if(ms > clockNowMs) clockNowMs = ms;
+	}
+
+	/**
+	* Get current time, logical time in backtest or wall clock otherwise
+	* */
+	public static long now(){
+		return clockLogical ? clockNowMs : System.currentTimeMillis();
+	}
 
 	/**
 	* Set a cache

@@ -131,7 +131,7 @@ public class DiskCache extends AbsCacheApi {
 
     				Set<String> names = CACHE_FILE.keySet();
     				for (String name : names) {
-    					Date current = new Date();
+    					Date current = new Date(Cache.now());
     					Date life = CACHE_LIFE.get(name);
     					if(life != null){
         					if (current.getTime() > life.getTime()) {
@@ -163,7 +163,7 @@ public class DiskCache extends AbsCacheApi {
 	        return CACHE_FILE.containsKey(name);
 	    }else{
     		if (CACHE_LIFE.containsKey(name)) {
-    			Date current = new Date();
+    			Date current = new Date(Cache.now());
     			Date life = CACHE_LIFE.get(name);
     			if(life != null){
         			if (current.getTime() > life.getTime()) {
@@ -277,7 +277,7 @@ public class DiskCache extends AbsCacheApi {
         			    CACHE_LIFE.put(name, life);
     			    }
     			    if(lifeSeconds > 0){
-    			        long lifeLong = System.currentTimeMillis() + lifeSeconds * 1000L;
+    			        long lifeLong = Cache.now() + lifeSeconds * 1000L;
 
     			        if(lifeLong > Long.MAX_VALUE) lifeLong = Long.MAX_VALUE;
 

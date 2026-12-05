@@ -103,6 +103,12 @@ public final class IdentityCard {
 	private Object userId = null;
 
 	/**
+	* Per-instance step value override, null means use global config StepValue.
+	* Used when a caller needs its own step size (for example 5 digits order_id).
+	* */
+	private volatile Integer stepValueOverride = null;
+
+	/**
 	* Constructs a new IdentityCard
 	* @param identityName - the identityName
 	* */
@@ -111,6 +117,30 @@ public final class IdentityCard {
 		this.identityName = identityName;
         initValues();
 		init();
+	}
+
+	/**
+	* Constructs a new IdentityCard with per-instance step value
+	* @param identityName - the identityName
+	* @param stepValue - the step value of this instance
+	* */
+	public IdentityCard(String identityName, int stepValue) {
+		super();
+		this.identityName = identityName;
+		this.stepValueOverride = stepValue;
+        initValues();
+		init();
+	}
+
+	/**
+	* Get the step value really used: per-instance override, else global StepValue
+	* @return int - the effective step value
+	* */
+	private int effectiveStepValue(){
+		Integer override = stepValueOverride;
+		int value = override == null ? stepValue.intValue() : override.intValue();
+		if(value < STEP_VALUE_LIMITED) value = STEP_VALUE_LIMITED;
+		return value;
 	}
 
 	/**
@@ -142,7 +172,7 @@ public final class IdentityCard {
 
 		if(CURRENT_VALUES.get(identityName) <= 0){
 		    STEP_LAST_VALUES.put(identityName,generateIdForNextStep());
-		    CURRENT_VALUES.put(identityName,stepValue);
+		    CURRENT_VALUES.put(identityName,effectiveStepValue());
 		}
 
 		Long val = STEP_LAST_VALUES.get(identityName) - CURRENT_VALUES.get(identityName);
@@ -177,7 +207,7 @@ public final class IdentityCard {
 			}
 			if (nextValue != null) {
 				if (nextValue > maxValue) {
-				    nextValue = minValue + stepValue;
+				    nextValue = minValue + effectiveStepValue();
 					reset(id,nextValue);
 				}
 			}
@@ -401,7 +431,7 @@ public final class IdentityCard {
 		String sql = formatSql(SQL_UPDATE);
 		Map<String, Object> params = new HashMap<String, Object>();
 		params.put("id", id);
-        params.put("step_value",stepValue);
+        params.put("step_value",effectiveStepValue());
 		params.put("generate_task_id", generateTaskId);
 		params.put("updated_user_id", userId);
 		params.put("updated_at", currentTime);

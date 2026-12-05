@@ -6,3 +6,6 @@
 /Database
 /test/.core-test-tmp
 /docs/reports
+/build-tools/classes
+build_core2.log
+/docs/latest
