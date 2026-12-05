@@ -73,6 +73,15 @@ public class ConfigProperties extends Properties {
     public static Long AUTO_LOAD_TIMER = 5000L;
 	private static final List<Runnable> AUTO_LOAD_CP = new CopyOnWriteArrayList<Runnable>();
 
+	/**
+	* Watcher registry guard: one (instance, file) pair registers only one watcher.
+	* Without it every load(File,Runnable) call adds another poller, and a single
+	* file edit then wakes hundreds of them (each rereading the file and logging
+	* 'Updated') in one cycle.
+	* */
+	private static final Map<ConfigProperties, java.util.Set<String>> AUTO_LOAD_REGISTERED =
+	    new java.util.IdentityHashMap<ConfigProperties, java.util.Set<String>>();
+
 	/** Unit-suffix time pattern used by parseTimeToSec/parseTimeToMs ("5s"/"12m"/"4h"/"1d"/"2w"). */
 	private static final Pattern TIME_UNIT_PATTERN = Pattern.compile("^([-\\+]{0,1}[0-9]+)(((?i)ms|s|m|h|d|w){1})$");
 
@@ -137,9 +146,21 @@ public class ConfigProperties extends Properties {
 
 	/**
 	* Performs the addAutoLoad operation
+	* @param file - the watched file
 	* @param cpRun - the cpRun
 	* */
-	private void addAutoLoad(Runnable cpRun) {
+	private void addAutoLoad(File file, Runnable cpRun) {
+		String watchPath = file != null ? file.getAbsolutePath() : "";
+		synchronized (AUTO_LOAD_REGISTERED) {
+			java.util.Set<String> watched = AUTO_LOAD_REGISTERED.get(this);
+			if (watched == null) {
+				watched = new java.util.HashSet<String>();
+				AUTO_LOAD_REGISTERED.put(this, watched);
+			}
+			// One watcher per (instance, file): a repeated load must not stack another poller.
+			if (!watched.add(watchPath))
+				return;
+		}
 		AUTO_LOAD_CP.add(cpRun);
 		startAutoLoad();
 	}
@@ -250,7 +271,7 @@ public class ConfigProperties extends Properties {
 				}
 			}
 		};
-		addAutoLoad(cpRun);
+		addAutoLoad(file, cpRun);
 	}
 
 	/**

@@ -332,7 +332,7 @@ public class ScriptConsoleJdbcBase extends ScriptConsoleBase {
 		Object objectValue = null;
 
 		if (CommonTools.isBlank(encryptCell)) {
-			// 空單元格：布爾欄位返回 null，空字串送進 setObject 會被驅動以類型錯誤拒絕
+			// Blank cell on a boolean column: return null, an empty string would be rejected by the driver (type error).
 			if (javaType.equals(java.lang.Boolean.class.getName())) {
 				return null;
 			}
@@ -383,7 +383,7 @@ public class ScriptConsoleJdbcBase extends ScriptConsoleBase {
 		} else if (javaType.equals(java.lang.Short.class.getName())) {
 			objectValue = Short.parseShort(cell);
 		} else if (javaType.equals(java.lang.Integer.class.getName())) {
-			// 純數字走快路徑，只有非數字的布爾字面值才去讀配置
+			// Pure numeric text takes the fast path; only non-numeric boolean literals consult the config.
 			if (isNumericCell(cell)) {
 				objectValue = Integer.parseInt(cell);
 			} else {
