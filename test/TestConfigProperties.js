@@ -396,6 +396,173 @@ try {
         command: "cp.load(file, null); rewrite(file); wait(auto-load); cp.getString('hotkey') === 'after' && cp.getBoolean('hotflag') === true && cp.getString('hotadded') === '1'"
     });
 
+    // C20: ExtendProperties - child extends parent (inherit parent-only key,
+    //      override shared key, keep child-only key)
+    var tmpDir20 = Files.createTempDirectory("jsplus_cfg_ext_").toString();
+    var parent20 = tmpDir20 + File.separator + "parent.properties";
+    var child20 = tmpDir20 + File.separator + "child.properties";
+    Files.write(Paths.get(parent20), JsString.valueOf("parent_only=from_parent\nshared=from_parent\n").getBytes("UTF-8"));
+    Files.write(Paths.get(child20), JsString.valueOf("ExtendProperties=parent.properties\nshared=from_child\nchild_only=from_child\n").getBytes("UTF-8"));
+    var cp20 = new ConfigProperties();
+    cp20.load(new File(child20));
+    var ok20 = ("" + cp20.getString("parent_only")) === "from_parent"
+        && ("" + cp20.getString("shared")) === "from_child"
+        && ("" + cp20.getString("child_only")) === "from_child";
+    try {
+        var d20 = new File(tmpDir20);
+        var fs20 = d20.listFiles();
+        if (fs20 !== null) { for (var i20 = 0; i20 < fs20.length; i20++) { fs20[i20].delete(); } }
+        d20.delete();
+    } catch (eClean20) {}
+    Logger.systemMark("TestConfigProperties.js", "C20");
+    check({
+        caseId: "C20",
+        name: "ExtendProperties inherits parent-only keys and overrides shared keys",
+        ok: ok20,
+        detail: "parent_only=" + cp20.getString("parent_only")
+            + " shared=" + cp20.getString("shared")
+            + " child_only=" + cp20.getString("child_only"),
+        objective: "a file declaring ExtendProperties loads the parent first, inherits parent-only keys and overrides shared keys",
+        objectiveZh: "宣告 ExtendProperties 的檔案先載入父檔、繼承父獨有鍵並覆寫同名鍵",
+        command: "child.properties has ExtendProperties=parent.properties; cp.load(child); cp.getString('shared') === 'from_child'"
+    });
+
+    // C21: ExtendProperties - multi-level (child -> parent -> grand), deepest wins
+    var tmpDir21 = Files.createTempDirectory("jsplus_cfg_ext_").toString();
+    var grand21 = tmpDir21 + File.separator + "grand.properties";
+    var parent21 = tmpDir21 + File.separator + "parent.properties";
+    var child21 = tmpDir21 + File.separator + "child.properties";
+    Files.write(Paths.get(grand21), JsString.valueOf("grand=G\nlevel=grand\n").getBytes("UTF-8"));
+    Files.write(Paths.get(parent21), JsString.valueOf("ExtendProperties=grand.properties\nparent=P\nlevel=parent\n").getBytes("UTF-8"));
+    Files.write(Paths.get(child21), JsString.valueOf("ExtendProperties=parent.properties\nchild=C\nlevel=child\n").getBytes("UTF-8"));
+    var cp21 = new ConfigProperties();
+    cp21.load(new File(child21));
+    var ok21 = ("" + cp21.getString("grand")) === "G"
+        && ("" + cp21.getString("parent")) === "P"
+        && ("" + cp21.getString("child")) === "C"
+        && ("" + cp21.getString("level")) === "child";
+    try {
+        var d21 = new File(tmpDir21);
+        var fs21 = d21.listFiles();
+        if (fs21 !== null) { for (var i21 = 0; i21 < fs21.length; i21++) { fs21[i21].delete(); } }
+        d21.delete();
+    } catch (eClean21) {}
+    Logger.systemMark("TestConfigProperties.js", "C21");
+    check({
+        caseId: "C21",
+        name: "ExtendProperties resolves a multi-level chain and the deepest override wins",
+        ok: ok21,
+        detail: "grand=" + cp21.getString("grand") + " parent=" + cp21.getString("parent")
+            + " child=" + cp21.getString("child") + " level=" + cp21.getString("level"),
+        objective: "child -> parent -> grand resolve recursively, the deepest file's shared key wins",
+        objectiveZh: "child→parent→grand 遞迴解析，最深層檔案的同名鍵勝出",
+        command: "child extends parent extends grand; cp.load(child); cp.getString('level') === 'child'"
+    });
+
+    // C22: ExtendProperties - circular reference is detected and throws
+    var tmpDir22 = Files.createTempDirectory("jsplus_cfg_ext_").toString();
+    var a22 = tmpDir22 + File.separator + "a.properties";
+    var b22 = tmpDir22 + File.separator + "b.properties";
+    Files.write(Paths.get(a22), JsString.valueOf("ExtendProperties=b.properties\n").getBytes("UTF-8"));
+    Files.write(Paths.get(b22), JsString.valueOf("ExtendProperties=a.properties\n").getBytes("UTF-8"));
+    var cp22 = new ConfigProperties();
+    var circular22 = false;
+    try {
+        cp22.load(new File(a22));
+    } catch (e22) {
+        circular22 = ("" + e22).indexOf("Circular") >= 0;
+    }
+    try {
+        var d22 = new File(tmpDir22);
+        var fs22 = d22.listFiles();
+        if (fs22 !== null) { for (var i22 = 0; i22 < fs22.length; i22++) { fs22[i22].delete(); } }
+        d22.delete();
+    } catch (eClean22) {}
+    Logger.systemMark("TestConfigProperties.js", "C22");
+    check({
+        caseId: "C22",
+        name: "ExtendProperties detects a circular reference and throws IOException",
+        ok: circular22,
+        detail: "circular detected=" + circular22,
+        objective: "a->b->a extend loop is rejected with an IOException mentioning 'Circular'",
+        objectiveZh: "a→b→a 的繼承迴圈以 IOException 拒絕並帶 'Circular' 訊息",
+        command: "a extends b, b extends a; cp.load(a) throws IOException 'Circular ...'"
+    });
+
+    // C23: ExtendProperties - missing target logs a warning but still loads
+    var tmpDir23 = Files.createTempDirectory("jsplus_cfg_ext_").toString();
+    var child23 = tmpDir23 + File.separator + "child.properties";
+    Files.write(Paths.get(child23), JsString.valueOf("ExtendProperties=missing.properties\nfoo=bar\n").getBytes("UTF-8"));
+    var cp23 = new ConfigProperties();
+    var ok23 = false;
+    try {
+        cp23.load(new File(child23));
+        ok23 = ("" + cp23.getString("foo")) === "bar";
+    } catch (e23) {
+        ok23 = false;
+    }
+    try {
+        var d23 = new File(tmpDir23);
+        var fs23 = d23.listFiles();
+        if (fs23 !== null) { for (var i23 = 0; i23 < fs23.length; i23++) { fs23[i23].delete(); } }
+        d23.delete();
+    } catch (eClean23) {}
+    Logger.systemMark("TestConfigProperties.js", "C23");
+    check({
+        caseId: "C23",
+        name: "ExtendProperties with a missing target logs a warning and still loads the file",
+        ok: ok23,
+        detail: "foo=" + cp23.getString("foo"),
+        objective: "a missing ExtendProperties target does not abort the load, remaining keys are parsed",
+        objectiveZh: "ExtendProperties 目標不存在時不中止載入，其餘鍵仍被解析",
+        command: "child extends missing.properties; cp.load(child); cp.getString('foo') === 'bar'"
+    });
+
+    // C24: ExtendProperties - changing the PARENT file hot-reloads the instance
+    //      (compareProperties now compares the merged parent+child raw content)
+    var tmpDir24 = Files.createTempDirectory("jsplus_cfg_ext_").toString();
+    var parent24 = tmpDir24 + File.separator + "parent.properties";
+    var child24 = tmpDir24 + File.separator + "child.properties";
+    Files.write(Paths.get(parent24), JsString.valueOf("pval=parent_v1\n").getBytes("UTF-8"));
+    Files.write(Paths.get(child24), JsString.valueOf("ExtendProperties=parent.properties\ncval=child_v1\n").getBytes("UTF-8"));
+
+    var oldTimer24 = ConfigProperties.AUTO_LOAD_TIMER;
+    ConfigProperties.AUTO_LOAD_TIMER = Long.valueOf(200);
+
+    var cp24 = new ConfigProperties();
+    cp24.load(new File(child24), null);
+    var init24 = "" + cp24.getString("pval");
+
+    // change only the PARENT file; the child (declaring) file stays untouched
+    Files.write(Paths.get(parent24), JsString.valueOf("pval=parent_v2\n").getBytes("UTF-8"));
+
+    var spins24 = 0;
+    while (spins24 < 60 && ("" + cp24.getString("pval")) !== "parent_v2") {
+        Thread.sleep(100);
+        spins24++;
+    }
+    var after24 = "" + cp24.getString("pval");
+    var cval24 = "" + cp24.getString("cval");
+
+    ConfigProperties.AUTO_LOAD_TIMER = oldTimer24;
+    try {
+        var d24 = new File(tmpDir24);
+        var fs24 = d24.listFiles();
+        if (fs24 !== null) { for (var i24 = 0; i24 < fs24.length; i24++) { fs24[i24].delete(); } }
+        d24.delete();
+    } catch (eClean24) {}
+
+    Logger.systemMark("TestConfigProperties.js", "C24");
+    check({
+        caseId: "C24",
+        name: "ExtendProperties parent-file change hot-reloads the instance",
+        ok: init24 === "parent_v1" && after24 === "parent_v2" && cval24 === "child_v1",
+        detail: "init=" + init24 + " after=" + after24 + " cval=" + cval24 + " spins=" + spins24,
+        objective: "a change to the ExtendProperties PARENT file (child untouched) is detected by compareProperties on the merged content and reloads the instance",
+        objectiveZh: "只改 ExtendProperties 父檔（子檔不動）時，compareProperties 比對合併內容能偵測並重載實例",
+        command: "cp.load(child, null); rewrite(parent); wait(auto-load); cp.getString('pval') === 'parent_v2'"
+    });
+
 } catch (e) {
     Logger.systemMark("TestConfigProperties.js", "C-ERR");
     check({

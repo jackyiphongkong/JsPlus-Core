@@ -23,9 +23,7 @@ THE SOFTWARE.
 *****************************************************************************/
 package com.killcoding.tool;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -279,18 +277,94 @@ public class ConfigProperties extends Properties {
 	* @param file - the file
 	* */
 	public void load(File file) throws IOException {
-	    if(CommonTools.isBlank(Config_Cipher_AesKey)){
-	        load(new FileInputStream(file));
-	    }else{
-	        try{
-    	        DiskFile df = new DiskFile(file);
-    	        byte[] encryptBytes = df.readAllBytes();
-    	        byte[] decryptBytes = CipherTools.AESDecrypt(Config_Cipher_AesKey,encryptBytes);
-    	        load(new ByteArrayInputStream(decryptBytes));
-	        }catch(Exception e){
-	            throw new IOException(String.format("The file '%s' decryption failed.",file),e);
-	        }
-	    }
+		load(file, new java.util.HashSet<String>());
+	}
+
+	/**
+	* Loads a properties file, first merging any file named by its
+	* {@code ExtendProperties} key: the parent's keys load first and this
+	* file's keys override them. The stack guards against circular references.
+	* The returned raw content accumulates the parent chain so the auto-load
+	* poll detects a change in any file on the chain, not just this file.
+	* @param file - the file to load
+	* @param extendStack - files already on this extend chain (cycle guard)
+	* @return the merged raw content (parent chain followed by this file)
+	* */
+	private String load(File file, java.util.Set<String> extendStack) throws IOException {
+		String fileAbs = file.getAbsolutePath();
+		if (extendStack.contains(fileAbs))
+			throw new IOException(String.format("Circular ExtendProperties reference: '%s'", fileAbs));
+		extendStack.add(fileAbs);
+		try {
+			String rawContent;
+			if (CommonTools.isBlank(Config_Cipher_AesKey)) {
+				rawContent = new String(Files.readAllBytes(Paths.get(fileAbs)), BaseFile.CHARSET);
+			} else {
+				try {
+					DiskFile df = new DiskFile(file);
+					byte[] decryptBytes = CipherTools.AESDecrypt(Config_Cipher_AesKey, df.readAllBytes());
+					rawContent = new String(decryptBytes, BaseFile.CHARSET);
+				} catch (Exception e) {
+					throw new IOException(String.format("The file '%s' decryption failed.", file), e);
+				}
+			}
+
+			String parsed = parseContent(rawContent);
+
+			String parentRaw = null;
+			String extendValue = extractExtendProperty(parsed);
+			if (!CommonTools.isBlank(extendValue)) {
+				File parentFile = resolveExtendFile(file, extendValue);
+				if (parentFile != null && parentFile.exists()) {
+					parentRaw = load(parentFile, extendStack);
+				} else {
+					Logger.systemWarn(ConfigProperties.class,
+							"ExtendProperties target not found: '{}'", extendValue);
+				}
+			}
+
+			// Accumulate the parent chain (parent first, this file last) so
+			// compareProperties detects a change in ANY file on the chain and
+			// the auto-load poll reloads this instance accordingly.
+			String merged = (parentRaw == null || parentRaw.isEmpty()) ? parsed : (parentRaw + "\n" + parsed);
+			this.parseContentRaw = merged;
+			super.load(new StringReader(parsed));
+			return merged;
+		} finally {
+			extendStack.remove(fileAbs);
+		}
+	}
+
+	/**
+	* Extracts the {@code ExtendProperties} value from already-expanded content.
+	* @param parsedContent - the ${VAR}-expanded content
+	* @return the ExtendProperties value, or null when absent
+	* */
+	private static String extractExtendProperty(String parsedContent) {
+		if (CommonTools.isBlank(parsedContent))
+			return null;
+		try {
+			Properties tmp = new Properties();
+			tmp.load(new StringReader(parsedContent));
+			return tmp.getProperty("ExtendProperties");
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	/**
+	* Resolves an ExtendProperties target: absolute paths are used as-is, a
+	* relative path resolves against the declaring file's folder.
+	* @param currentFile - the file declaring ExtendProperties
+	* @param extendValue - the ExtendProperties value
+	* @return the resolved target file
+	* */
+	private static File resolveExtendFile(File currentFile, String extendValue) {
+		File f = new File(extendValue);
+		if (f.isAbsolute())
+			return f;
+		File parentDir = currentFile.getAbsoluteFile().getParentFile();
+		return new File(parentDir, extendValue);
 	}
 
 	/*

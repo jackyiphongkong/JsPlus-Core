@@ -4183,3 +4183,25 @@ ${jr.diff.changes}- build: automatic version bump
 - found diffed: com/killcoding/tool/ConfigProperties.java (M)
 - build: automatic version bump
 
+
+## 6.1.360 (2026.12.06 16:26:18)
+- found diffed: com/killcoding/cache/Cache.java (M)
+- found diffed: com/killcoding/cache/DiskCache.java (M)
+- found diffed: com/killcoding/cache/MemoryCache.java (M)
+- found diffed: com/killcoding/datasource/IdentityCard.java (M)
+- found diffed: com/killcoding/jsplus/JsString.java (M)
+- found diffed: com/killcoding/jsplus/ScriptConsoleJdbcBase.java (M)
+- found diffed: com/killcoding/tool/ConfigProperties.java (M)
+- build: automatic version bump
+
+
+## 6.1.361 (2026.12.06 16:40:32)
+- found diffed: com/killcoding/cache/Cache.java (M)
+- found diffed: com/killcoding/cache/DiskCache.java (M)
+- found diffed: com/killcoding/cache/MemoryCache.java (M)
+- found diffed: com/killcoding/datasource/IdentityCard.java (M)
+- found diffed: com/killcoding/jsplus/JsString.java (M)
+- found diffed: com/killcoding/jsplus/ScriptConsoleJdbcBase.java (M)
+- found diffed: com/killcoding/tool/ConfigProperties.java (M)
+- build: automatic version bump
+
